@@ -1,7 +1,9 @@
 '''Tests for timerforge spec parsing and unit rendering.'''
 
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from src.timerforge import JobSpec, SpecError, main, read_spec, render_units, service_text, timer_text
@@ -77,6 +79,18 @@ class UnitRenderingTest(unittest.TestCase):
             out = Path(tmp) / 'units'
             files = render_units(self.spec, out, dry_run=True)
             self.assertEqual(sorted(files), ['nightly-backup.service', 'nightly-backup.timer'])
+            self.assertFalse(out.exists())
+
+    def test_dry_run_reports_units_without_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_path = Path(tmp) / 'job.ini'
+            spec_path.write_text(SPEC_TEXT, encoding='utf-8')
+            out = Path(tmp) / 'units'
+            buffer = io.StringIO()
+            with redirect_stdout(buffer):
+                code = main([str(spec_path), '--out', str(out), '--dry-run'])
+            self.assertEqual(code, 0)
+            self.assertIn('would write', buffer.getvalue())
             self.assertFalse(out.exists())
 
     def test_main_writes_both_units(self):
